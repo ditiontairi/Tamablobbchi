@@ -18,7 +18,27 @@ pixels = [(res[0]//2, res[1]//2)]   # Commence au centre de l'image, pixels est 
 x0, y0 = pixels[0]
 img[y0, x0] = [1.0, 1.0, 1.0]
 
-speed_iteration=3000 # Nombre d'itérations pour chaque frame, cette variable sert à controler la vitesse de propagration des pixels, plus elle est élevée, plus les pixels se propagent rapidement à travers l'image.
+speed_iteration=900 # Nombre d'itérations pour chaque frame, cette variable sert à controler la vitesse de propagration des pixels, plus elle est élevée, plus les pixels se propagent rapidement à travers l'image.
+
+cities = []  # liste des villes placées par l'utilisateur
+
+square_size = 4 / res[0]
+
+def draw_cities():
+    for pos in cities:
+        x, y = pos
+        gui.rect(
+            (x - square_size / 2, y - square_size / 2),
+            (x + square_size / 2, y + square_size / 2),
+            color=0xFFCC33
+        )
+
+def place_city():
+    if gui.get_event(ti.GUI.PRESS):
+        if gui.event.key == ti.GUI.LMB:
+            print(cities) #pour debug à supprimer apres
+            cities.append(gui.get_cursor_pos())
+
 
 while gui.running:
     print(img)
@@ -33,6 +53,7 @@ while gui.running:
                 pixels.append((new_x, new_y)) # ajoute le nouveau pixel à la liste
                 img[new_y, new_x] = [1.0, 1.0, 1.0] # Colorie le pixel en blanc
 
-
+    place_city()
     gui.set_image(img)
+    draw_cities()  
     gui.show()
