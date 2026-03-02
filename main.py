@@ -11,7 +11,8 @@ gui = ti.GUI("Pleins de pixels qui vont dans tous les sens", res=res)
 
 # GUI ELEMENTS 
 speed_iteration = gui.slider('Iteration Speed', 1, 25000, step=1)
-okay = gui.button('OK')
+
+#okay = gui.button('OK')  <-- bouton sur taichi gui
 
 
 img = np.zeros((res[1], res[0], 3)) # Crée une image vide de la taille spécifiée par res, avec trois canaux de couleur (R, G, B) initialisés à zéro (noir). La forme de l'image est (hauteur, largeur, 3), où 3 correspond aux trois canaux de couleur.
