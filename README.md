@@ -4,7 +4,7 @@
 
 ### Simulation d’un "blob" numérique émergent
 
-Le projet consiste à développer une simulation interactive d’un **blob numérique**, inspiré du comportement de l’organisme biologique _Physarum polycephalum_.
+Le projet consiste à développer une simulation interactive d’un **blob numérique**, inspiré du comportement de l’organisme biologique [_Physarum polycephalum_](https://fr.wikipedia.org/wiki/Physarum_polycephalum).
 
 Le blob est modélisé comme une masse amorphe visco-élastique capable de se propager progressivement dans une grille. L’objectif est d’étudier un phénomène d’émergence où un comportement global complexe peut apparaître à partir de règles locales simples.
 
@@ -28,3 +28,7 @@ La simulation s’inscrit dans une démarche de modélisation informatique du vi
 - Numpy (calculs)
 
 - Noise (obstacles fait avec du bruit Perlin)
+
+## Ressources:
+
+Pour la formule comportementale du Physarum polycephalum, nous nous baserons sur [cet article](https://pmc.ncbi.nlm.nih.gov/articles/PMC3984829/) de la National Library of Medicine, National Center for Biotechnology Information, fournissant un modèle comportemental d'un blob.
