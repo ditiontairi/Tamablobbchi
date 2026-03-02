@@ -23,6 +23,8 @@ La simulation s’inscrit dans une démarche de modélisation informatique du vi
 
 ## Bibliothèques utilisées
 
- - Taichi (accélération matérielle + GUI)
+- Taichi (accélération matérielle + GUI)
 
 - Numpy (calculs)
+
+- Noise (obstacles fait avec du bruit Perlin)
