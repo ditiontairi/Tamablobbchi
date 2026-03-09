@@ -30,7 +30,6 @@ img[y0, x0] = [1.0, 1.0, 1.0] # Colorie le pixel central en blanc
 
 cities = []  # liste des villes placées par l'utilisateur
 
-obstacles= [] # liste des obstacles placés par l'utilisateur
 
 obstacle_pixels = set()
 
