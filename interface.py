@@ -14,135 +14,252 @@ ACCENT2="#ffb347"
 TEXT="#ffe6c4"
 TEXT_DIM="#a8743c"
 
-SLIDER=f"""
-QSlider::groove:horizontal{{height:4px;background:{BORDER};}}
-QSlider::sub-page:horizontal{{background:{ACCENT};}}
-QSlider::handle:horizontal{{width:16px;height:16px;margin:-6px 0;background:{ACCENT};border:2px solid {ACCENT2};border-radius:8px;}}
-"""
-
 class Canvas(QWidget):
+
     def __init__(self):
         super().__init__()
-        self.setFixedSize(main.res[0],main.res[1])
-        self.pix=QPixmap(main.res[0],main.res[1])
+
+        w = main.res[0]
+        h = main.res[1]
+
+        self.w = w
+        self.h = h
+
+        self.setFixedSize(w,h)
+
+        self.pix = QPixmap(w,h)
 
     def refresh(self):
-        arr=(main.img*255).clip(0,255).astype(np.uint8)
-        h,w,c=arr.shape
-        qi=QImage(arr.data,w,h,c*w,QImage.Format.Format_RGB888)
-        self.pix=QPixmap.fromImage(qi)
 
-        p=QPainter(self.pix)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        img = main.img
 
-        for cx,cy in main.cities:
-            x=int(cx*main.res[0])
-            y=int((1-cy)*main.res[1])
-            p.setBrush(QBrush(QColor("#ffaa33")))
-            p.setPen(QPen(QColor("#ffffff"),1))
-            p.drawEllipse(x-3,y-3,6,6)
+        arr = img * 255
+        arr = arr.clip(0,255)
+        arr = arr.astype(np.uint8)
 
-        for ox,oy in main.obstacles:
-            x=int(ox*main.res[0])
-            y=int((1-oy)*main.res[1])
-            p.setBrush(QBrush(QColor("#cc3300")))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.drawRect(x-3,y-3,6,6)
+        h = arr.shape[0]
+        w = arr.shape[1]
+        c = arr.shape[2]
 
-        p.end()
+        qimg = QImage(arr.data,w,h,c*w,QImage.Format.Format_RGB888)
+
+        pix2 = QPixmap.fromImage(qimg)
+
+        self.pix = pix2
+
+        painter = QPainter(self.pix)
+
+        cities = main.cities
+
+        i = 0
+        while i < len(cities):
+
+            cx = cities[i][0]
+            cy = cities[i][1]
+
+            px = int(cx * self.w)
+            py = int((1 - cy) * self.h)
+
+            painter.setBrush(QBrush(QColor("#ffaa33")))
+            painter.setPen(QPen(QColor("#ffffff"),1))
+
+            painter.drawEllipse(px-3,py-3,6,6)
+
+            i = i + 1
+
+
+        obs = main.obstacles
+
+        j = 0
+        while j < len(obs):
+
+            ox = obs[j][0]
+            oy = obs[j][1]
+
+            px = int(ox * self.w)
+            py = int((1 - oy) * self.h)
+
+            painter.setBrush(QBrush(QColor("#cc3300")))
+            painter.setPen(Qt.PenStyle.NoPen)
+
+            painter.drawRect(px-3,py-3,6,6)
+
+            j = j + 1
+
+        painter.end()
+
         self.update()
 
+
     def paintEvent(self,e):
-        p=QPainter(self)
+
+        p = QPainter(self)
+
         p.drawPixmap(0,0,self.pix)
-        p.setPen(QPen(QColor(BORDER),2))
+
+        pen = QPen(QColor(BORDER),2)
+
+        p.setPen(pen)
+
         p.drawRect(1,1,self.width()-2,self.height()-2)
 
-class Main(QMainWindow):
+
+
+class MainWindow(QMainWindow):
+
     def __init__(self):
+
         super().__init__()
 
         self.setWindowTitle("Tamablobbchi")
-        self.setStyleSheet(f"background:{BG};color:{TEXT};font-family:'Courier New';")
 
-        root=QHBoxLayout()
-        c=QWidget()
-        c.setLayout(root)
-        self.setCentralWidget(c)
+        self.setStyleSheet(f"""
+        QMainWindow{{background:{BG};color:{TEXT};font-family:'Courier New';}}
+        QWidget{{font-family:'Courier New';}}
+        """)
 
-        self.canvas=Canvas()
-        root.addWidget(self.canvas)
+        rootWidget = QWidget()
+        self.setCentralWidget(rootWidget)
 
-        panel=QVBoxLayout()
-        side=QWidget()
+        rootLayout = QHBoxLayout()
+        rootWidget.setLayout(rootLayout)
+
+        self.canvas = Canvas()
+
+        rootLayout.addWidget(self.canvas)
+
+
+        side = QWidget()
         side.setFixedWidth(220)
-        side.setStyleSheet(f"background:{PANEL};border:1px solid {BORDER};border-radius:10px;")
-        side.setLayout(panel)
-        root.addWidget(side)
 
-        title=QLabel("🔥 TAMABLOBBCHI")
+        side.setStyleSheet(f"""
+        QWidget{{background:{PANEL};border:1px solid {BORDER};border-radius:10px;}}
+        """)
+
+        sideLayout = QVBoxLayout()
+        side.setLayout(sideLayout)
+
+        rootLayout.addWidget(side)
+
+
+        title = QLabel("🔥 TAMABLOBBCHI")
+
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet(f"color:{ACCENT};font-size:20px;font-weight:bold;")
-        panel.addWidget(title)
 
-        self.pixels=QLabel("Pixels : 0")
-        self.front=QLabel("Frontier : 0")
+        title.setStyleSheet(f"""
+        color:{ACCENT};
+        font-size:20px;
+        font-weight:bold;
+        """)
 
-        for l in (self.pixels,self.front):
-            l.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            l.setStyleSheet(f"color:{TEXT_DIM};font-size:12px;")
-            panel.addWidget(l)
+        sideLayout.addWidget(title)
 
-        lbl=QLabel("VITESSE")
-        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setStyleSheet(f"color:{TEXT_DIM};font-size:10px;")
-        panel.addWidget(lbl)
 
-        self.slider=QSlider(Qt.Orientation.Horizontal)
+        self.labelPixels = QLabel("Pixels : 0")
+        self.labelFront = QLabel("Frontier : 0")
+
+        self.labelPixels.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.labelFront.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        sideLayout.addWidget(self.labelPixels)
+        sideLayout.addWidget(self.labelFront)
+
+
+        texte = QLabel("VITESSE")
+        texte.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        texte.setStyleSheet(f"color:{TEXT_DIM};font-size:10px;")
+
+        sideLayout.addWidget(texte)
+
+
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+
         self.slider.setMinimum(1)
         self.slider.setMaximum(5000)
         self.slider.setValue(900)
-        self.slider.setStyleSheet(SLIDER)
-        panel.addWidget(self.slider)
 
-        self.speed=QLabel("900 it/frame")
-        self.speed.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.speed.setStyleSheet(f"color:{ACCENT2};")
-        panel.addWidget(self.speed)
+        self.slider.setStyleSheet(f"""
+        QSlider::groove:horizontal{{height:4px;background:{BORDER};}}
+        QSlider::sub-page:horizontal{{background:{ACCENT};}}
+        QSlider::handle:horizontal{{width:16px;height:16px;margin:-6px 0;background:{ACCENT};border:2px solid {ACCENT2};border-radius:8px;}}
+        """)
 
-        self.slider.valueChanged.connect(lambda v:self.speed.setText(f"{v} it/frame"))
+        sideLayout.addWidget(self.slider)
 
-        btn=QPushButton("RESET")
+
+        self.labelSpeed = QLabel("900 it/frame")
+        self.labelSpeed.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        sideLayout.addWidget(self.labelSpeed)
+
+
+        def changeSpeed(v):
+
+            texte = str(v)
+            texte = texte + " it/frame"
+
+            self.labelSpeed.setText(texte)
+
+        self.slider.valueChanged.connect(changeSpeed)
+
+
+        btn = QPushButton("RESET")
+
         btn.setStyleSheet(f"""
-        QPushButton {{
-            background:#4a2508;
-            color:{TEXT};
-            border:1px solid {ACCENT};
-            border-radius:6px;
-            padding:6px;
+        QPushButton{{
+        background:#4a2508;
+        color:{TEXT};
+        border:1px solid {ACCENT};
+        border-radius:6px;
+        padding:6px;
         }}
-        QPushButton:hover {{
-            background:#6a350a;
+        QPushButton:hover{{
+        background:#6a350a;
         }}
         """)
+
+        sideLayout.addWidget(btn)
+
         btn.clicked.connect(main.reset)
-        panel.addWidget(btn)
 
-        panel.addStretch()
+        sideLayout.addStretch()
 
-        self.timer=QTimer()
+
+        self.timer = QTimer()
+
         self.timer.setInterval(30)
-        self.timer.timeout.connect(self.tick)
+
+        self.timer.timeout.connect(self.updateSim)
+
         self.timer.start()
 
-    def tick(self):
-        main.step(self.slider.value())
-        self.canvas.refresh()
-        self.pixels.setText(f"Pixels : {len(main.pixels)}")
-        self.front.setText(f"Frontier : {len(main.frontier)}")
 
-app=QApplication(sys.argv)
+
+    def updateSim(self):
+
+        vitesse = self.slider.value()
+
+        main.step(vitesse)
+
+        self.canvas.refresh()
+
+        nbPixels = len(main.pixels)
+        nbFront = len(main.frontier)
+
+        txt1 = "Pixels : " + str(nbPixels)
+        txt2 = "Frontier : " + str(nbFront)
+
+        self.labelPixels.setText(txt1)
+        self.labelFront.setText(txt2)
+
+
+
+app = QApplication(sys.argv)
+
 app.setStyle("Fusion")
-w=Main()
-w.show()
+
+fen = MainWindow()
+
+fen.show()
+
 sys.exit(app.exec())
