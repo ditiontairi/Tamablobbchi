@@ -13,19 +13,16 @@ img = np.zeros((res[1], res[0], 3)) # Crée une image vide de la taille spécifi
 # GUI ELEMENTS 
 speed_iteration = gui.slider('Iteration Speed', 1, 25000, step=1)
 
-#okay = gui.button('OK')  <-- bouton sur taichi gui
-
-
-#speed_iteration=900 # Nombre d'itérations pour chaque frame, cette variable sert à controler la vitesse de propagration des pixels, plus elle est élevée, plus les pixels se propagent rapidement à travers l'image.
-
-cities = [(80, 80)]  # liste des villes placées par l'utilisateur
+cities = set()  # liste des villes placées par l'utilisateur
 
 
 start = (res[0]//2, res[1]//2) # Définit les coordonnées de départ pour la propagation des pixels, en utilisant le centre de l'image (res[0]//2, res[1]//2) comme point de départ.
 intensity = {}
 intensity[start] = 1.0
 
-evaporation = 0.95
+evaporation = 0.998 #vitesse evaporation
+
+pheromone = 0.70 #pheromone
 
 obstacle_pixels = set()
 
@@ -51,27 +48,13 @@ def generate_perlin_obstacles(scale=0.01, threshold=0.15): # Genere des obstacle
                 obstacle_pixels.add((x, y))
                 img[y, x] = [0.0, 0.5, 0.2]  # en vert parce que ca ressort bien sur le noir et le blanc
 
-def draw_obstacles():
-    for pos in obstacles:
-        x, y = pos
-        gui.rect(
-            (x - square_size / 2, y - square_size / 2),
-            (x + square_size / 2, y + square_size / 2),
-            color=0xFF0000
-        )
-
-def place_obstacle():
-    if gui.get_event(ti.GUI.PRESS):
-        if gui.event.key == ti.GUI.RMB:
-            #print(cities) #pour debug à supprimer apres
-            obstacles.append(gui.get_cursor_pos())
-
 
 def place_city():
     if gui.get_event(ti.GUI.PRESS):
         if gui.event.key == ti.GUI.LMB:
             #print(cities) #pour debug à supprimer apres
-            cities.append(gui.get_cursor_pos())
+            cities.add(gui.get_cursor_pos())
+
 
 def is_border(x, y):
     for dx, dy in [(1,0),(-1,0),(0,1),(0,-1)]:
@@ -96,20 +79,36 @@ def move_ants():
         
     pass
 
+def pheromone_evaporation():
+    for x,y in pheromone:
+        pheromone[x,y] *= evaporation
+
+        blur = (pheromone[x, y] + pheromone[x-1, y] + pheromone[x+1, y] + 
+        pheromone[x, y-1] + pheromone[x, y+1]) / 5.0
+
+        pheromone[x, y] = pheromone[x, y] * 0.9 + blur * 0.9
+
+def intensity_weight(pos, city_pos):
+    # Dans ta boucle principale, avant de choisir le voisin :
+
+# Distance entre la frontière actuelle et la ville la plus proche
+    dist_to_city = float('inf')
+    if cities:
+        for city in cities:
+          d = np.sqrt((px - city[0])**2 + (py - city[1])**2)
+          if d < dist_to_city:
+             dist_to_city = d
+
+#LA LOGIQUE DE CHOIX
+    if cities and dist_to_city < 250: # Rayon de détection : s'il est assez près, il "voit" la ville
+    # MODE BIAISÉ : il est attiré par la ville
+        scores = [(1.0 / (np.sqrt((v[0] - city[0])**2 + (v[1] - city[1])**2) + 0.1))**2 for v in voisins]
+        new_x, new_y = random.choices(voisins, weights=scores, k=1)[0]
+    else:
+    # MODE EXPLORATION : hasard (le début du blob)
+     new_x, new_y = random.choice(voisins)
 
 #Initialisation du 1er pixel
-
-'''
-start = (res[0]//2, res[1]//2) # Définit les coordonnées de départ pour la propagation des pixels, en utilisant le centre de l'image (res[0]//2, res[1]//2) comme point de départ.
-
-pixels = {start} # res[0]//2, res[1]//2 est le centre de la fenetre
-frontier = [start]
-
-
-x0, y0 = list(pixels)[0]
-img[y0, x0] = [1.0, 1.0, 1.0] # Colorie le pixel central en blanc
-'''
-
 generate_perlin_obstacles(scale=0.01, threshold=0.05) # Genere les obstacles avant la boucle principale
 
 # Choix aléatoire du pixel de départ hors obstacles
@@ -127,15 +126,6 @@ x0, y0 = start
 img[y0, x0] = [1.0, 1.0, 1.0]  # colorie le pixel central en blanc
 
 while gui.running:
-    #print(img)
-    #print(frontier)
-    #print(pixels)
-    '''
-    if speed_iteration.value > 900:
-        print("Too much iterations, please reduce the speed iteration to avoid crashing the program.")
-    else:
-        print(f"Iteration speed: {speed_iteration.value}")
-    '''
     for _ in range(int(speed_iteration.value)):
 
         if not frontier:
@@ -145,6 +135,7 @@ while gui.running:
 
         idx = random.randrange(len(frontier))  # Choisit un index aléatoire dans la liste des pixels de la frontière 
         px, py = frontier[idx]  # Choisit un pixel aléatoire parmi les pixels déjà colorés en blanc (en choisissant une position aléatoire dans la liste frontiers, a la frontiere de la zone colorée)
+
 
         voisins = [(px+1, py), (px-1, py), (px, py+1), (px, py-1)]
         voisins = [n for n in voisins if 0 <= n[0] < res[0] and 0 <= n[1] < res[1] and n not in pixels and n not in obstacle_pixels]
@@ -157,7 +148,9 @@ while gui.running:
 
         if not (0 <= new_x < res[0] and 0 <= new_y < res[1]): # Vérifie si les nouvelles coordonnées sont dans les limites de l'image et superieures ou égales à 0
             continue
-
+        
+        if (new_x, new_y) in cities:
+            pass
 
         if (new_x, new_y) in obstacle_pixels: # Si le pixel est sur un obstacle, il ne peut pas être coloré en blanc
             continue
@@ -167,14 +160,35 @@ while gui.running:
 
         pixels.add((new_x, new_y)) # ajoute le nouveau pixel à la liste
         frontier.append((new_x, new_y)) # ajoute le nouveau pixel à la liste des pixels de la frontière pour être considéré dans les prochaines itérations
-        img[new_y, new_x] = [1.0, 1.0, 1.0] # Colorie le pixel en blanc
+        intensity[(new_x, new_y)] = 1.0
+
+        val = intensity.get((new_x, new_y), 0.5)  # si le pixel n’a pas encore d’intensité, prend 0.5
+        img[new_y, new_x] = [0.3 + 0.7 * val, 0.3 + 0.7 * val, 0.0]  # jaune selon l’intensité
 
         if not is_border(new_x, new_y): # Vérifie si le nouveau pixel est à la frontière de la zone colorée (en vérifiant les pixels adjacents)
             frontier.pop(idx) # Si le nouveau pixel n'est pas à la frontière, il est retiré de la liste des pixels de la frontière pour ne plus être considéré dans les prochaines itérations
+        
+        #if len(pixels) > max_pixels:
+        #    sorted(intensity[pixels], key=lambda x: intensity[x])
+        #    pass
+
+    '''
+        to_remove = set()
+        for p in pixels:
+            intensity[p] *= evaporation
+
+            if intensity[p] < 0.05:
+                to_remove.add(p)
+
+        for p in to_remove:
+            pixels.remove(p)
+            if p in frontier:
+                frontier.remove(p)
+            intensity.pop(p, None)
+            img[p[1], p[0]] = [0.0, 0.0, 0.0]
+    '''
 
     place_city()
-    place_obstacle()
     gui.set_image(img)
     draw_cities()  
-    draw_obstacles()
     gui.show()
