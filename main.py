@@ -20,7 +20,6 @@ speed_iteration = gui.slider('Iteration Speed', 1, 25000, step=1)
 
 cities = [(80, 80)]  # liste des villes placées par l'utilisateur
 
-obstacles= [] # liste des obstacles placés par l'utilisateur
 
 start = (res[0]//2, res[1]//2) # Définit les coordonnées de départ pour la propagation des pixels, en utilisant le centre de l'image (res[0]//2, res[1]//2) comme point de départ.
 intensity = {}
