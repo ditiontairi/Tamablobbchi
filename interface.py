@@ -142,7 +142,7 @@ class MainWindow(QMainWindow):
         rootLayout.addWidget(side)
 
 
-        title = QLabel("🔥 TAMABLOBBCHI")
+        title = QLabel("TAMABLOBBCHI")
 
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
