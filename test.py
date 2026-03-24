@@ -12,6 +12,16 @@ ti.init(arch=ti.cuda, device_memory_GB=16)
 res = (700, 700)
 gui = ti.GUI("PHYSARUM", res=res)
 img = np.zeros((res[1], res[0], 3)) # Grille de taille res^2
+
+#champ vectoriel
+img_field = ti.Vector.field(3, dtype=ti.f32, shape=res)
+zoomed_field = ti.Vector.field(3, dtype=ti.f32, shape=res)
+
+#zoom
+zoom_facteur = 1.0
+centre_x, centre_y = 0.5, 0.5
+last_mouse_pos = None
+
 speed_iteration = gui.slider('Iteration Speed', 1, 2500000, step=1)
 view_mode = "blob"  # "blob" ou "pheromone"
 
@@ -35,7 +45,7 @@ start = (res[0]//2, res[1]//2)
 pixels = {start}
 frontier = {start}
 intensity = {start: 1.0}
-evaporation = 0.99 #vitesse evaporation
+evaporation = 0.999 #vitesse evaporation
 
 x0, y0 = start
 img[y0, x0] = [1.0, 1.0, 1.0]  # colorie le pixel central en blanc
@@ -46,9 +56,41 @@ square_size = 4 / res[0]
 
 # -------------- FONCTIONS --------------------------
 
+'''
+def render_zoom(zoom, cx, cy, img, res):
+    h, w = res[1], res[0]
+    # Vectorized zoom mapping; avoids Python loops over 490K pixels for huge speedup.
+    ys = np.arange(h, dtype=np.float32) / h
+    xs = np.arange(w, dtype=np.float32) / w
+    uu, vv = np.meshgrid(xs, ys)
+
+    wx = (uu - 0.5) / zoom + cx
+    wy = (vv - 0.5) / zoom + cy
+
+    ix = np.floor(wx * w).astype(np.int32)
+    iy = np.floor(wy * h).astype(np.int32)
+
+    mask = (ix >= 0) & (ix < w) & (iy >= 0) & (iy < h)
+
+    zoomed = np.zeros((h, w, 3), dtype=np.float32)
+    if np.any(mask):
+        zoomed[mask] = img[iy[mask], ix[mask]]
+
+    return zoomed
+
+
+def screen_to_world(u, v):
+    x = (u - 0.5) / zoom_facteur + centre_x
+    y = (v - 0.5) / zoom_facteur + centre_y
+    return x, y
+'''
+
 def draw_cities():
     for pos in cities:
         x, y = pos
+        nx = (x/res[0] - centre_x) * zoom_facteur + 0.5
+        ny = (y/res[1] - centre_y) * zoom_facteur + 0.5
+
         gui.rect(
             (x - square_size / 2, y - square_size / 2),
             (x + square_size / 2, y + square_size / 2),
@@ -69,7 +111,9 @@ def place_city():
         if gui.event.key == ti.GUI.LMB:
             # Récupère la position du curseur (0-1)
             fy, fx = gui.get_cursor_pos()
-
+            '''
+            wx, wy = screen_to_world(fx, fy)
+            '''
             # Convertit en coordonnées entières dans l'image
             x = int(fx * res[0])
             y = int(fy * res[1])  # inversion de l'axe y pour correspondre à l'image
@@ -92,6 +136,7 @@ def place_city():
                     ny = y + dy
                     if 0 <= nx < res[0] and 0 <= ny < res[1]:
                         pheromone[ny, nx] += 2
+                        img[ny, nx] = [0.2, 0.6, 1.0]  # bleu clair
 
 def is_border(x, y):
     for dx, dy in [(1,0),(-1,0),(0,1),(0,-1)]:
@@ -223,13 +268,34 @@ while gui.running:
             fy, fx = gui.get_cursor_pos()
             x, y = int(fx*res[0]), int(fy*res[1])
             cities.add((x, y))
-            # dessiner le flocon directement dans img
-            for dx in range(-2, 3):
-                for dy in range(-2, 3):
-                    nx, ny = x+dx, y+dy
-                    if 0 <= nx < res[0] and 0 <= ny < res[1]:
-                        img[ny, nx] = [0.2, 0.6, 1.0]  # bleu clair
-                        pheromone[ny, nx] += 0.5
+        '''
+        elif e.key == ti.GUI.UP:
+            zoom_facteur *= 1.2
+
+        elif e.key == ti.GUI.DOWN:
+            zoom_facteur *= 0.8
+        '''
+        # dessiner le flocon directement dans img
+        for dx in range(-2, 3):
+            for dy in range(-2, 3):
+                nx, ny = x+dx, y+dy
+                if 0 <= nx < res[0] and 0 <= ny < res[1]:
+                    img[ny, nx] = [0.2, 0.6, 1.0]  # bleu clair
+                    pheromone[ny, nx] += 0.5
+    
+
+    if gui.is_pressed(ti.GUI.RMB):
+        mx, my = gui.get_cursor_pos()
+        if last_mouse_pos is not None:
+            mdx = mx - last_mouse_pos[0]
+            mdy = my - last_mouse_pos[1]
+            pan_speed = 1.0  # reduced for smoother panning, not teleporting
+            centre_x -= mdy * pan_speed / zoom_facteur  # swapped: vertical mouse -> horizontal pan
+            centre_y -= mdx * pan_speed / zoom_facteur  # swapped: horizontal mouse -> vertical pan
+        last_mouse_pos = (mx, my)
+    else:
+        last_mouse_pos = None
+
 
     for _ in range(int(speed_iteration.value)):
         '''
@@ -237,7 +303,7 @@ while gui.running:
         if len(pixels) >= max_pixels:
             weakest_pixel = min(pixels, key=lambda p: intensity.get(p, 0))
             pixels.discard(weakest_pixel)
-            intensity.pop(weakest_pixel, None)
+            intensity.pop(weakest_pixel, None) 
             frontier.discard(weakest_pixel)
             img[weakest_pixel[1], weakest_pixel[0]] = [0.0, 0.0, 0.0]
         '''
@@ -284,7 +350,7 @@ while gui.running:
 
     # Mise à jour visuelle corrélée blob + phéromone
     to_remove = []
-    sample_pixels = random.sample(list(pixels), min(1000000, len(pixels)))
+    sample_pixels = random.sample(list(frontier), min(1000000, len(frontier)))
 
     for x, y in sample_pixels:
         # Evaporation de l'intensité
@@ -326,7 +392,7 @@ while gui.running:
 
     # Suppression progressive des pixels faibles
     for p in to_remove:
-        pixels.discard(p)
+        frontier.discard(p)
         intensity.pop(p, None)
         if p in frontier:
             frontier.remove(p)
@@ -349,6 +415,12 @@ while gui.running:
                 if 0 <= nx < res[0] and 0 <= ny < res[1]:
                     img[ny, nx] = [0.0, 0.0, 0.0]
 
+    '''
+    img_field.from_numpy(img)
+
+
+    zoomed_field = render_zoom(zoom_facteur, centre_x, centre_y, img, res)
+    '''
     if view_mode == "blob":
         display_img = img
     elif view_mode == "pheromone":
