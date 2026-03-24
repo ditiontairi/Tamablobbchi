@@ -8,8 +8,8 @@ from noise import pnoise2
 # GPU et calculs
 ti.init(arch=ti.cuda, device_memory_GB=16)
 
-# Fenetre et GUI
-res = (600, 600)
+# Systeme
+res = (700, 700)
 gui = ti.GUI("PHYSARUM", res=res)
 img = np.zeros((res[1], res[0], 3)) # Grille de taille res^2
 
@@ -38,15 +38,14 @@ start = (res[0]//2, res[1]//2)
 pixels = {start}
 frontier = {start}
 intensity = {start: 1.0}
-evaporation = 0.995 #vitesse evaporation
-pheromone_deposit_flocon = 0.1
+evaporation = 0.99 #vitesse evaporation
+pheromone_deposit_flocon = 0.5
 
 x0, y0 = start
 img[y0, x0] = [1.0, 1.0, 1.0]  # colorie le pixel central en blanc
 
 max_pixels = 3000 #Nombre maximal de pixels pour le blob
 px_gain = 300
-
 square_size = 4 / res[0]
 
 
@@ -87,7 +86,7 @@ def is_border(x, y):
     return False
 
 def flocon_avoine_atteint(new_x, new_y, cities, pheromone, intensity):
-    global max_pixels, px_gain
+    global max_pixels
     pheromone[new_y, new_x] += 5.0
     intensity[(new_x, new_y)] = 5.0
     max_pixels += px_gain
@@ -142,7 +141,6 @@ def movement(px, py, voisins):
     if best_voisin is None:
         return random.choice(voisins)
     return best_voisin
-
 def update_visu_blob(pixels, intensity, pheromone, img):
     """
     Met à jour la couleur de chaque pixel du blob en fonction de sa propre intensité et des phéromones locales.
@@ -169,7 +167,6 @@ def diffuse_pheromones(pheromone: ti.types.ndarray()):
                 if 0 <= nx < res[0] and 0 <= ny < res[1]:
                     s += pheromone[ny, nx]
                     count += 1
-        # pondération plus douce
         pheromone[y, x] = 0.85 * pheromone[y, x] + 0.15 * (s / count)
 
 def frontier_pheromone_score(frontier, pheromone):
@@ -205,127 +202,142 @@ generate_perlin_obstacles(scale=0.05, threshold=0.06) # Genere les obstacles ava
 
 # ------------------------- BOUCLE PRINCIPALE ------------------------------
 while gui.running:
-    # ---- TRAITER LES CLICS EN PREMIER ----
+
+    # ===================== INPUT =====================
     for e in gui.get_events(gui.PRESS):
         if e.key == ti.GUI.ESCAPE:
             gui.running = False
-        elif e.key == 'b':  # toggle vue blob / pheromone
+
+        elif e.key == 'b':
             view_mode = "pheromone" if view_mode == "blob" else "blob"
+
         elif e.key == ti.GUI.LMB:
             fy, fx = gui.get_cursor_pos()
-            x, y = int(fx*res[0]), int(fy*res[1])
+            x, y = int(fx * res[0]), int(fy * res[1])
+
             if (x, y) in obstacle_pixels:
                 continue
+
             cities.add((x, y))
-            # dessiner le flocon directement dans img
+
             for dx in range(-2, 3):
                 for dy in range(-2, 3):
-                    nx, ny = x+dx, y+dy
+                    nx, ny = x + dx, y + dy
                     if 0 <= nx < res[0] and 0 <= ny < res[1]:
-                        img[ny, nx] = [0.2, 0.6, 1.0]  # bleu clair
+                        img[ny, nx] = [0.2, 0.6, 1.0]
                         pheromone[ny, nx] += 0.5
 
-    # ---- PROPAGATION DU BLOB ----
+    # ===================== SIMULATION =====================
     for _ in range(int(speed_iteration.value)):
-        # Dépôt continu des phéromones sur les flocons
-        for (x, y) in cities:
-            pheromone[y, x] += pheromone_deposit_flocon
 
-        # Limite du nombre de pixels
-        if len(pixels) >= max_pixels:
-            sorted_frontier = sorted(frontier, key=lambda p: intensity.get(p, 0))
-            to_remove_count = len(pixels) - max_pixels + 1
-            for p in sorted_frontier[:to_remove_count]:
+        # --- émission continue des villes ---
+        for (x, y) in cities:
+            if (x, y) not in flocons_hit_age:  # seulement si pas encore atteint
+                pheromone[y, x] += pheromone_deposit_flocon
+
+        # --- limiter taille blob ---
+        if len(pixels) > max_pixels:
+            excess = len(pixels) - max_pixels
+            weakest = sorted(pixels, key=lambda p: intensity.get(p, 0))[:excess]
+
+            for p in weakest:
                 pixels.discard(p)
                 frontier.discard(p)
                 intensity.pop(p, None)
-                img[p[1], p[0]] = [0.0, 0.0, 0.0]
+                img[p[1], p[0]] = [0, 0, 0]
 
-        # Mettre à jour la frontière
+        # --- mise à jour frontier ---
         frontier = update_frontier(pixels, obstacle_pixels, res)
         if not frontier:
             break
 
-        # Échantillonner des pixels frontaliers pour les étendre
-        num_expand = min(50, len(frontier))
-        sample_frontier = random.sample(list(frontier), num_expand)
+        # --- choix du point de départ ---
+        scores = frontier_pheromone_score(frontier, pheromone)
+        px, py = (
+            max(scores, key=scores.get)
+            if random.random() < 0.6
+            else random.choice(list(frontier))
+        )
 
-        for px, py in sample_frontier:
-            voisins = [(px+1, py), (px-1, py), (px, py+1), (px, py-1)]
-            voisins = [n for n in voisins if 0 <= n[0] < res[0] and 0 <= n[1] < res[1]
-                       and n not in pixels and n not in obstacle_pixels]
-            if not voisins:
-                frontier.discard((px, py))
-                continue
+        # --- voisins valides ---
+        voisins = [
+            (px + 1, py), (px - 1, py),
+            (px, py + 1), (px, py - 1)
+        ]
+        voisins = [
+            (x, y) for x, y in voisins
+            if 0 <= x < res[0] and 0 <= y < res[1]
+            and (x, y) not in pixels
+            and (x, y) not in obstacle_pixels
+        ]
 
-            # Choisir le meilleur voisin selon movement()
-            new_x, new_y = movement(px, py, voisins)
+        if not voisins:
+            continue
 
-            # Vérifie si le blob atteint un flocon
-            if (new_x, new_y) in cities:
-                flocon_avoine_atteint(new_x, new_y, cities, pheromone, intensity)
+        # --- mouvement ---
+        new_x, new_y = movement(px, py, voisins)
 
-            # Ignorer si déjà occupé
-            if (new_x, new_y) in pixels or (new_x, new_y) in obstacle_pixels:
-                continue
+        # --- interaction ville ---
+        if (new_x, new_y) in cities:
+            flocon_avoine_atteint(new_x, new_y, cities, pheromone, intensity)
 
-            # Ajouter le pixel au blob
+        # --- ajout pixel ---
+        if (new_x, new_y) not in pixels:
             pixels.add((new_x, new_y))
             frontier.add((new_x, new_y))
             intensity[(new_x, new_y)] = 1.0
+            pheromone[new_y, new_x] += 1.0
 
-            # Dépôt de phéromone autour
-            for dx in [-1, 0, 1]:
-                for dy in [-1, 0, 1]:
-                    nx, ny = new_x + dx, new_y + dy
-                    if 0 <= nx < res[0] and 0 <= ny < res[1]:
-                        pheromone[ny, nx] += 0.3
-
-    # ---- DIFFUSION ET EVAPORATION DES PHÉROMONES ----
+    # ===================== PHEROMONES =====================
     diffuse_pheromones(pheromone)
     pheromone *= evaporation
 
-    # ---- MISE À JOUR VISUELLE DU BLOB ----
+    # ===================== VISUEL BLOB =====================
     to_remove = []
-    sample_pixels = random.sample(list(frontier), min(1000, len(frontier)))
-    for x, y in sample_pixels:
-        inten = intensity.get((x, y), 0.1)
-        inten *= evaporation
-        intensity[(x, y)] = inten
+
+    for x, y in list(pixels):
+
+        inten = intensity.get((x, y), 0.0)
+        intensity[(x, y)] *= evaporation
+
         pher_val = local_moy(pheromone, x, y)
 
         vis_val = min(1.0, 0.6 * inten + 0.4 * pher_val)
+
         img[y, x] = [0.3 + 0.7 * vis_val, 0.3 + 0.7 * vis_val, 0.0]
 
         if inten < 0.05:
             to_remove.append((x, y))
 
+    # --- suppression pixels morts ---
     for p in to_remove:
+        pixels.discard(p)
         frontier.discard(p)
         intensity.pop(p, None)
-        img[p[1], p[0]] = [0.0, 0.0, 0.0]
+        img[p[1], p[0]] = [0, 0, 0]
 
-    # ---- SUPPRESSION DES FLOCONS VIEILLIS ----
-    to_remove_flocons = [pos for pos, age in flocons_hit_age.items() if age > 600]
+    # ===================== FLOCONS =====================
+    to_remove_flocons = []
+
+    for pos in flocons_hit_age:
+        flocons_hit_age[pos] += 1
+        if flocons_hit_age[pos] > 600:
+            to_remove_flocons.append(pos)
+
     for pos in to_remove_flocons:
         flocons_hit_age.pop(pos)
         cities.discard(pos)
-        x, y = pos
-        for dx in range(-2, 3):
-            for dy in range(-2, 3):
-                nx, ny = x + dx, y + dy
-                if 0 <= nx < res[0] and 0 <= ny < res[1]:
-                    img[ny, nx] = [1.0, 1.0, 0.0]
 
-    # ---- AFFICHAGE ----
+    # ===================== AFFICHAGE =====================
     if view_mode == "blob":
         display_img = img
     else:
         pher_img = np.zeros((res[1], res[0], 3))
-        max_pher = max(np.max(pheromone), 1.0)
-        norm_pher = pheromone / max_pher
-        pher_img[:, :, 0] = norm_pher
-        pher_img[:, :, 1] = norm_pher
+        max_pher = max(1e-5, np.max(pheromone))
+        norm = pheromone / max_pher
+
+        pher_img[:, :, 0] = norm
+        pher_img[:, :, 1] = norm
         display_img = pher_img
 
     gui.set_image(display_img)
