@@ -14,7 +14,7 @@ gui = ti.GUI("PHYSARUM", res=res)
 img = np.zeros((res[1], res[0], 3)) # Grille de taille res^2
 
 
-speed_iteration = gui.slider('Iteration Speed', 2, 10, step=1)
+speed_iteration = gui.slider('Iteration Speed', 1, 10, step=1)
 view_mode = "blob"  # "blob" ou "pheromone"
 
 cities = set()  # liste des villes placées par l'utilisateur
@@ -50,15 +50,6 @@ square_size = 4 / res[0]
 
 
 # -------------- FONCTIONS --------------------------
-
-def draw_toxic():
-    for pos in toxic:
-        x, y = pos
-        gui.rect(
-            (x - square_size / 2, y - square_size / 2),
-            (x + square_size / 2, y + square_size / 2),
-            color=0xFF3333  # rouge
-        )
 
 def draw_cities():
     for pos in cities:
