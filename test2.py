@@ -191,6 +191,7 @@ def update_img(img: ti.types.ndarray(), pheromone: ti.types.ndarray(), intensity
 #Initialisation des obstacles
 generate_perlin_obstacles(scale=0.05, threshold=0.06) # Genere les obstacles avant la boucle principale
 
+
 # ------------------------- BOUCLE PRINCIPALE ------------------------------
 while gui.running:
 
