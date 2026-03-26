@@ -3,195 +3,184 @@ import random
 import time
 import csv
 
-# Variables globales pour le blob
-pet_name = ""
-pet_species = ""
-pet_hunger = 50
-pet_health = 50
-pet_happiness = 50
-pet_speed = 5
-pet_personality = ""
-pet_age = 0
-pet_birthday = 0.0
-pet_last_interaction = 0.0
-pet_interaction_count = 0
-
-def init_new_pet(name):
-    global pet_name, pet_species, pet_hunger, pet_health, pet_happiness
-    global pet_speed, pet_personality, pet_age, pet_birthday, pet_last_interaction, pet_interaction_count
+class Tamagotchi:
+    def __init__(self, name):
+        self.name = name
+        self.hunger = 50
+        self.health = 50
+        self.happiness = 50
+        self.species = random.choice(["Blob", "Blobette", "Blobby"])
+        self.speed = random.randint(1, 10)
+        self.personality = random.choice(["Cheerful", "Grumpy", "Lazy", "Energetic"])
+        self.age = 0
+        self.birthday = time.time()
+        self.last_interaction = time.time()
+        self.interaction_count = 0
     
-    pet_name = name
-    pet_hunger = 50
-    pet_health = 50
-    pet_happiness = 50
-    pet_species = random.choice(["Blob", "Blobette", "Blobby"])
-    pet_speed = random.randint(1, 10)
-    pet_personality = random.choice(["Cheerful", "Grumpy", "Lazy", "Energetic"])
-    pet_age = 0
-    pet_birthday = time.time()
-    pet_last_interaction = time.time()
-    pet_interaction_count = 0
+    def check_stats(self):
+        print(f"Name: {self.name}")
+        print(f"Species: {self.species}")
+        print(f"Age (days): {self.age}")
+        print(f"Birthday: {time.ctime(self.birthday)}")
+        print(f"Personality: {self.personality}")
+        print(f"Speed: {self.speed}")
+        print(f"Hunger: {self.hunger}")
+        print(f"Health: {self.health}")
+        if self.happiness > 70:
+            self.mood = "Happy"
+        elif self.happiness < 30:
+            self.mood = "Sad"
+        else:
+            self.mood = "Neutral"
+        print(f"Mood: {self.mood}")
+        print(f"Last Interaction: {time.ctime(self.last_interaction)}")
+        print(f"Interaction Count: {self.interaction_count}")
 
-def check_limits():
-    global pet_hunger, pet_health, pet_happiness
-    if pet_hunger < 0: pet_hunger = 0
-    if pet_hunger > 100: pet_hunger = 100
-    if pet_health < 0: pet_health = 0
-    if pet_health > 100: pet_health = 100
-    if pet_happiness < 0: pet_happiness = 0
-    if pet_happiness > 100: pet_happiness = 100
+    def feed(self):
+        self.hunger -= 10
+        self.happiness += 10
+        self.interaction_count += 1
+        self.check_limits()
 
-def feed():
-    global pet_hunger, pet_happiness, pet_interaction_count, pet_last_interaction
-    pet_hunger -= 10
-    pet_happiness += 10
-    pet_interaction_count += 1
-    pet_last_interaction = time.time()
-    check_limits()
+    def heal(self):
+        self.health += 10
+        self.happiness += 5
+        self.interaction_count += 1
+        self.check_limits()
 
-def heal():
-    global pet_health, pet_happiness, pet_interaction_count, pet_last_interaction
-    pet_health += 10
-    pet_happiness += 5
-    pet_interaction_count += 1
-    pet_last_interaction = time.time()
-    check_limits()
+    def play(self):
+        self.hunger += 10
+        self.happiness += 20
+        self.interaction_count += 1
+        self.check_limits()
 
-def play():
-    global pet_hunger, pet_happiness, pet_interaction_count, pet_last_interaction
-    pet_hunger += 10
-    pet_happiness += 20
-    pet_interaction_count += 1
-    pet_last_interaction = time.time()
-    check_limits()
+    def check_limits(self):
+        self.hunger = max(0, min(100, self.hunger))
+        self.health = max(0, min(100, self.health))
+        self.happiness = max(0, min(100, self.happiness))
 
-def check_stats():
-    print(f"Name: {pet_name}")
-    print(f"Species: {pet_species}")
-    print(f"Age (days): {pet_age}")
-    print(f"Birthday: {time.ctime(pet_birthday)}")
-    print(f"Personality: {pet_personality}")
-    print(f"Speed: {pet_speed}")
-    print(f"Hunger: {pet_hunger}")
-    print(f"Health: {pet_health}")
-    if pet_happiness > 70:
-        mood = "Happy"
-    elif pet_happiness < 30:
-        mood = "Sad"
-    else:
-        mood = "Neutral"
-    print(f"Mood: {mood}")
-    print(f"Last Interaction: {time.ctime(pet_last_interaction)}")
-    print(f"Interaction Count: {pet_interaction_count}")
+    def status(self):
+        print(f"Name: {self.name}")
+        print(f"Hunger: {self.hunger}")
+        print(f"Health: {self.health}")
 
-def status():
-    global pet_name, pet_hunger, pet_health, pet_happiness
-    print(f"Name: {pet_name}")
-    print(f"Hunger: {pet_hunger}")
-    print(f"Health: {pet_health}")
-
-    if pet_happiness > 70:
-        mood = "Happy"
-    elif pet_happiness < 30:
-        mood = "Sad"
-    else:
-        mood = "Neutral"
-    print(f"Mood: {mood}")
-
-def save_pet():
-    global pet_name, pet_species, pet_hunger, pet_health, pet_happiness
-    global pet_speed, pet_personality, pet_age, pet_birthday, pet_last_interaction, pet_interaction_count
-    with open("blob_save.csv", "w", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow([
-            "name", "species", "hunger", "health", "happiness", "speed", 
-            "personality", "age", "birthday", "last_interaction", "interaction_count"
-        ])
-        writer.writerow([
-            pet_name, pet_species, pet_hunger, pet_health, pet_happiness, pet_speed, 
-            pet_personality, pet_age, pet_birthday, pet_last_interaction, pet_interaction_count
-        ])
-
-def load_pet():
-    global pet_name, pet_species, pet_hunger, pet_health, pet_happiness
-    global pet_speed, pet_personality, pet_age, pet_birthday, pet_last_interaction, pet_interaction_count
+        if self.happiness > 70:
+            self.mood = "Happy"
+        elif self.happiness < 30:
+            self.mood = "Sad"
+        else:
+            self.mood = "Neutral"
+        print(f"Mood: {self.mood}")
     
-    if not os.path.exists("blob_save.csv"):
-        init_new_pet("Blobby")
-        save_pet()
-    else:
-        try:
-            with open("blob_save.csv", "r") as f:
-                reader = csv.reader(f)
-                header = next(reader)
-                data = next(reader)
+    def save_pet(pet):
+        with open("blob_save.csv", "w", newline="") as f:
+            writer = csv.writer(f)
 
-            pet_name = data[0]
-            pet_species = data[1]
-            pet_hunger = int(float(data[2]))
-            pet_health = int(float(data[3]))
-            pet_happiness = int(float(data[4]))
-            pet_speed = int(float(data[5]))
-            pet_personality = data[6]
-            pet_age = int(float(data[7]))
-            pet_birthday = float(data[8])
-            pet_last_interaction = time.time() # To keep it alive immediately after load
-            pet_interaction_count = int(float(data[10]))
-        except Exception as e:
-            init_new_pet("Défaut")
-            save_pet()
+            writer.writerow([
+                "name",
+                "species",
+                "hunger",
+                "health",
+                "happiness",
+                "speed",
+                "personality",
+                "age",
+                "birthday",
+                "last_interaction",
+                "interaction_count"
+            ])
+
+            writer.writerow([
+                pet.name,
+                pet.species,
+                pet.hunger,
+                pet.health,
+                pet.happiness,
+                pet.speed,
+                pet.personality,
+                pet.age,
+                pet.birthday,
+                pet.last_interaction,
+                pet.interaction_count
+            ])
+
 
 def main():
-    global pet_hunger, pet_health, pet_happiness, pet_last_interaction
-    load_pet()
+    if not os.path.exists("blob_save.csv"):
+        name = input("Enter the blob's name: ")
+        pet = Tamagotchi(name)
+        pet.save_pet()
+
+    else:
+        with open("blob_save.csv", "r") as f:
+            reader = csv.reader(f)
+            header = next(reader)
+            data = next(reader)
+
+        pet = Tamagotchi(data[0])
+        pet.species = data[1]
+        pet.hunger = int(data[2])
+        pet.health = int(data[3])
+        pet.happiness = int(data[4])
+        pet.speed = int(data[5])
+        pet.personality = data[6]
+        pet.birthday = float(data[8])
+        pet.age = int((time.time() - pet.birthday) / (60 * 60 * 24))
+        pet.last_interaction = time.time() #quand on charge le blob c'est le temps actuel pour pas qu'il meurt...
+        pet.interaction_count = int(data[10])
+        
 
     while True:
-        if time.time() - pet_last_interaction > 60:
-            pet_hunger += 5
-            pet_health -= 5
-            pet_happiness -= 5
-            save_pet()
+        if time.time() - pet.last_interaction > 60:
+            pet.hunger += 5
+            pet.health -= 5
+            pet.happiness -= 5
+            pet.save_pet()
             
-        status()
+        pet.status()
 
         action = input("What would you like to do? : ")
 
         if action == "help":
             print("Available actions: feed, heal, play, save, check_stats, exit")
         elif action == "feed":
-            feed()
-            save_pet()
+            pet.feed()
+            pet.save_pet()
         elif action == "heal":
-            heal()
-            save_pet()
+            pet.heal()
+            pet.save_pet()
         elif action == "play":
-            play()
-            save_pet()
+            pet.play()
+            pet.save_pet()
         elif action == "check_stats":
-            check_stats()
-            save_pet()
+            pet.check_stats()
+            pet.save_pet()
         elif action == "save":
-            save_pet()
+            pet.save_pet()
             print("Game saved!")
         elif action == "exit":
             print("Bye bye ≽՞•ﻌ•՞≼ ...")
             break
+
         else:
             print("Available actions: feed, heal, play, save, check_stats,exit")
 
-        if pet_happiness <= 0:
-            print(f"{pet_species} {pet_name} fell into depression and died...")
+        if pet.happiness <= 0:
+            print(f"{pet.species} {pet.name} fell into depression and died...")
             if os.path.exists("blob_save.csv"):
                 os.remove("blob_save.csv")
             print("Game over.")
             break
 
-        elif pet_hunger >= 100 or pet_health <= 0:
-            print(f"{pet_species} {pet_name} died of hunger...")
+        elif pet.hunger >= 100 or pet.health <= 0:
+            print(f"{pet.species} {pet.name} died of hunger...")
             if os.path.exists("blob_save.csv"):
                 os.remove("blob_save.csv")
             print("Game over.")
             break
+
+    
+
 
 if __name__ == "__main__":
     main()

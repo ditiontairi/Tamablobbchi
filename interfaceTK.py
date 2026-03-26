@@ -6,22 +6,47 @@ import time
 
 import main
 import tamagotchi
+import os, csv
+
+pet = None
+
+def load_pet_tk():
+    global pet
+    if not os.path.exists("blob_save.csv"):
+        pet = tamagotchi.Tamagotchi("Blob")
+        pet.save_pet()
+    else:
+        try:
+            with open("blob_save.csv", "r") as f:
+                reader = csv.reader(f)
+                next(reader)
+                data = next(reader)
+            pet = tamagotchi.Tamagotchi(data[0])
+            pet.species = data[1]
+            pet.hunger = int(float(data[2]))
+            pet.health = int(float(data[3]))
+            pet.happiness = int(float(data[4]))
+            pet.speed = int(float(data[5]))
+            pet.personality = data[6]
+            pet.age = int(float(data[7]))
+            pet.birthday = float(data[8])
+            pet.last_interaction = time.time()
+            pet.interaction_count = int(float(data[10]))
+        except Exception:
+            pet = tamagotchi.Tamagotchi("Blob")
+            pet.save_pet()
 
 root = tk.Tk()
 root.title("TAMBLOBBCHI")
 root.configure(bg="#1a120d")
 root.resizable(False, False)
 
-vitesse_var = tk.IntVar(value=100)
+vitesse_var = tk.IntVar(value=25)
 pixels_str = tk.StringVar(value="0")
 faim_str = tk.StringVar(value="50")
 sante_str = tk.StringVar(value="50")
 joie_str = tk.StringVar(value="50")
 nom_str = tk.StringVar(value="Blob")
-
-
-
-
 
 photo_image = None
 tag_markers = "markers"
@@ -76,7 +101,7 @@ tk.Frame(panel, bg="#4a2e1f", height=1).pack(fill="x", pady=8)
 tk.Label(panel, text="VITESSE", bg="#1d140f", fg="#a66a3f", font=("Courier", 8), anchor="w").pack(fill="x")
 scale_row = tk.Frame(panel, bg="#1d140f")
 scale_row.pack(fill="x")
-scale = tk.Scale(scale_row, variable=vitesse_var, from_=1, to=100, orient="horizontal", showvalue=False, bg="#1d140f", fg="#ff8c42", troughcolor="#4a2e1f", activebackground="#ffb066", highlightthickness=0, bd=0, sliderlength=18, width=8)
+scale = tk.Scale(scale_row, variable=vitesse_var, from_=1, to=50, orient="horizontal", showvalue=False, bg="#1d140f", fg="#ff8c42", troughcolor="#4a2e1f", activebackground="#ffb066", highlightthickness=0, bd=0, sliderlength=18, width=8)
 scale.pack(side="left", fill="x", expand=True)
 tk.Label(scale_row, textvariable=vitesse_var, bg="#1d140f", fg="#ff8c42", font=("Courier", 10, "bold"), width=6, anchor="e").pack(side="left")
 
@@ -89,10 +114,10 @@ lbl_name.pack(side="left")
 
 def demander_nom():
     nouveau_nom = simpledialog.askstring("Bienvenue", "Quel est le nom de votre blob ?", parent=root)
-    if nouveau_nom:
-        tamagotchi.pet_name = nouveau_nom
-        tamagotchi.save_pet()
-        nom_str.set(f"{tamagotchi.pet_name} ({tamagotchi.pet_species})")
+    if nouveau_nom and pet:
+        pet.name = nouveau_nom
+        pet.save_pet()
+        nom_str.set(f"{pet.name} ({pet.species})")
 
 
 stats_frame = tk.Frame(panel, bg="#1d140f")
@@ -114,16 +139,17 @@ tk.Label(joie_badge, textvariable=joie_str, bg="#2a1a12", fg="#ff8c42", font=("C
 tk.Label(joie_badge, text="JOIE", bg="#2a1a12", fg="#a66a3f", font=("Courier", 7)).pack(pady=(0, 4))
 
 def exec_action(action):
+    if not pet: return
     if action == "feed":
-        tamagotchi.feed()
+        pet.feed()
     elif action == "heal":
-        tamagotchi.heal()
+        pet.heal()
     elif action == "play":
-        tamagotchi.play()
-    tamagotchi.save_pet()
-    faim_str.set(str(tamagotchi.pet_hunger))
-    sante_str.set(str(tamagotchi.pet_health))
-    joie_str.set(str(tamagotchi.pet_happiness))
+        pet.play()
+    pet.save_pet()
+    faim_str.set(str(pet.hunger))
+    sante_str.set(str(pet.health))
+    joie_str.set(str(pet.happiness))
 
 actions_frame = tk.Frame(panel, bg="#1d140f")
 actions_frame.pack(fill="x", pady=4)
@@ -147,7 +173,7 @@ tk.Frame(panel, bg="#4a2e1f", height=1).pack(fill="x", pady=8)
 
 def reset_simulation():
     main.reset()
-    tamagotchi.load_pet()
+    load_pet_tk()
 
 btn_reset = tk.Button(panel, text="RESET", command=reset_simulation, bg="#7a3e1d", fg="#ffe0c2", activebackground="#a6542a", activeforeground="#ffe0c2", relief="flat", bd=0, font=("Courier", 10), cursor="hand2", padx=10, pady=6, highlightthickness=1, highlightbackground="#ff8c42")
 btn_reset.pack(fill="x", pady=4)
@@ -183,38 +209,40 @@ def rafraichir_affichage():
         canvas.create_oval(px-r, py-r, px+r, py+r, fill="#ffb84d", outline="white", width=1, tags=tag_markers)
 
 def tick():
-
+    global pet
     main.step(vitesse_var.get())
     rafraichir_affichage()
     
     pixels_count = len(main.pixels)
     pixels_str.set(f"{pixels_count:,}".replace(",", " "))
 
-    if time.time() - tamagotchi.pet_last_interaction > 5:
-        tamagotchi.pet_hunger += 1
-        tamagotchi.pet_health -= 1
-        tamagotchi.pet_happiness -= 1
-        tamagotchi.check_limits()
-        tamagotchi.pet_last_interaction = time.time()
-        tamagotchi.save_pet()
+    if pet and time.time() - pet.last_interaction > 5:
+        pet.hunger += 1
+        pet.health -= 1
+        pet.happiness -= 1
+        pet.check_limits()
+        pet.last_interaction = time.time()
+        pet.save_pet()
         
-        if tamagotchi.pet_hunger >= 100 or tamagotchi.pet_health <= 0 or tamagotchi.pet_happiness <= 0:
-            print(f"{tamagotchi.pet_name} est mort... Réinitialisation.")
-            tamagotchi.init_new_pet("Nouvel ami")
-            tamagotchi.save_pet()
-            nom_str.set(f"{tamagotchi.pet_name} ({tamagotchi.pet_species})")
+        if pet.hunger >= 100 or pet.health <= 0 or pet.happiness <= 0:
+            print(f"{pet.name} est mort... Réinitialisation.")
+            pet = tamagotchi.Tamagotchi("Nouvel ami")
+            pet.save_pet()
+            nom_str.set(f"{pet.name} ({pet.species})")
+            demander_nom()
             main.reset()
             rafraichir_affichage()
-    faim_str.set(str(tamagotchi.pet_hunger))
-    sante_str.set(str(tamagotchi.pet_health))
-    joie_str.set(str(tamagotchi.pet_happiness))
+    if pet:
+        faim_str.set(str(pet.hunger))
+        sante_str.set(str(pet.health))
+        joie_str.set(str(pet.happiness))
 
     root.after(30, tick)
 
 
 
-tamagotchi.load_pet()
-nom_str.set(f"{tamagotchi.pet_name} ({tamagotchi.pet_species})")
+load_pet_tk()
+if pet: nom_str.set(f"{pet.name} ({pet.species})")
 demander_nom()
 root.after(100, tick)
 root.mainloop()
