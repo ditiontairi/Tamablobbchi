@@ -1,289 +1,220 @@
-import sys
 import tkinter as tk
-from tkinter import ttk
+from tkinter import simpledialog
 from PIL import Image, ImageTk
+import numpy as np
+import time
 
 import main
+import tamagotchi
+
+root = tk.Tk()
+root.title("TAMBLOBBCHI")
+root.configure(bg="#1a120d")
+root.resizable(False, False)
+
+vitesse_var = tk.IntVar(value=100)
+pixels_str = tk.StringVar(value="0")
+faim_str = tk.StringVar(value="50")
+sante_str = tk.StringVar(value="50")
+joie_str = tk.StringVar(value="50")
+nom_str = tk.StringVar(value="Blob")
 
 
-BG        = "#1a120d"
-PANEL     = "#1d140f"
-BORDER    = "#4a2e1f"
-ACCENT    = "#ff8c42"
-ACCENT2   = "#ffb066"
-TEXT      = "#ffe0c2"
-TEXT_DIM  = "#a66a3f"
-GOLD      = "#ffb84d"
-RED_OBS   = "#cc3333"
-MONO      = "Courier"
 
 
-class NatureScale(tk.Frame):
-    def __init__(self, parent, label, from_, to, initial, **kw):
-        super().__init__(parent, bg=PANEL, **kw)
 
-        tk.Label(
-            self, text=label,
-            bg=PANEL, fg=TEXT_DIM,
-            font=(MONO, 8), anchor="w"
-        ).pack(fill="x")
+photo_image = None
+tag_markers = "markers"
 
-        row = tk.Frame(self, bg=PANEL)
-        row.pack(fill="x")
+main_frame = tk.Frame(root, bg="#1a120d", padx=20, pady=20)
+main_frame.pack()
 
-        self._var = tk.IntVar(value=initial)
+w, h = main.res
+canvas = tk.Canvas(main_frame, width=w, height=h, bg="#1a120d", highlightthickness=2, highlightbackground="#4a2e1f", cursor="crosshair")
+canvas.grid(row=0, column=0, sticky="nsew")
 
-        self._scale = tk.Scale(
-            row,
-            variable    = self._var,
-            from_       = from_,
-            to          = to,
-            orient      = "horizontal",
-            showvalue   = False,
-            bg          = PANEL,
-            fg          = ACCENT,
-            troughcolor = BORDER,
-            activebackground = ACCENT2,
-            highlightthickness = 0,
-            bd          = 0,
-            sliderlength = 18,
-            width       = 8,
-        )
-        self._scale.pack(side="left", fill="x", expand=True)
+def clic_gauche(event):
+    x, y = event.x, event.y
+    if (x, y) in main.obstacle_pixels:
+        return
+    main.cities.add((x, y))
+    for dx in range(-2, 3):
+        for dy in range(-2, 3):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < main.res[0] and 0 <= ny < main.res[1]:
+                main.img[ny, nx] = [0.2, 0.6, 1.0]
+                main.pheromone[ny, nx] += 0.5
 
-        self._lbl_val = tk.Label(
-            row, textvariable=self._var,
-            bg=PANEL, fg=ACCENT,
-            font=(MONO, 10, "bold"), width=6, anchor="e"
-        )
-        self._lbl_val.pack(side="left")
+def clic_droit(event):
+    x, y = event.x, event.y
+    for dx in range(-3, 4):
+        for dy in range(-3, 4):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < main.res[0] and 0 <= ny < main.res[1]:
+                main.obstacle_pixels.add((nx, ny))
+                main.img[ny, nx] = [0.20, 0.10, 0.10]
 
-    @property
-    def value(self):
-        return self._var.get()
+canvas.bind("<Button-1>", clic_gauche)
+canvas.bind("<Button-3>", clic_droit)
 
-    def bind_change(self, callback):
-        self._var.trace_add("write", lambda *_: callback(self._var.get()))
+panel = tk.Frame(main_frame, bg="#1d140f", width=240, highlightbackground="#4a2e1f", highlightthickness=1, padx=16, pady=20)
+panel.grid(row=0, column=1, sticky="nsew", padx=(20, 0))
+panel.grid_propagate(False)
 
+tk.Label(panel, text="TAMBLOBBCHI", bg="#1d140f", fg="#ff8c42", font=("Courier", 20, "bold")).pack(pady=4)
+tk.Frame(panel, bg="#4a2e1f", height=1).pack(fill="x", pady=8)
 
-class NatureButton(tk.Button):
-    def __init__(self, parent, text, command, accent=False, **kw):
-        self._accent = accent
-        self._bg_normal = "#7a3e1d" if accent else "#2a1a12"
-        self._bg_hover  = "#a6542a" if accent else "#3a2418"
-        self._border    = ACCENT    if accent else BORDER
+row1 = tk.Frame(panel, bg="#1d140f")
+row1.pack(fill="x", pady=4)
+pixel_badge = tk.Frame(row1, bg="#2a1a12", highlightbackground="#4a2e1f", highlightthickness=1)
+pixel_badge.pack(side="left", expand=True, fill="both")
+tk.Label(pixel_badge, textvariable=pixels_str, bg="#2a1a12", fg="#ff8c42", font=("Courier", 16, "bold")).pack(pady=(6, 0))
+tk.Label(pixel_badge, text="PIXELS", bg="#2a1a12", fg="#a66a3f", font=("Courier", 7)).pack(pady=(0, 6))
 
-        super().__init__(
-            parent,
-            text            = text,
-            command         = command,
-            bg              = self._bg_normal,
-            fg              = TEXT,
-            activebackground= self._bg_hover,
-            activeforeground= TEXT,
-            relief          = "flat",
-            bd              = 0,
-            font            = (MONO, 10),
-            cursor          = "hand2",
-            padx            = 10,
-            pady            = 6,
-            **kw
-        )
-        self.config(
-            highlightthickness = 1,
-            highlightbackground = self._border,
-            highlightcolor      = self._border,
-        )
-        self.bind("<Enter>", self._on_enter)
-        self.bind("<Leave>", self._on_leave)
+tk.Frame(panel, bg="#4a2e1f", height=1).pack(fill="x", pady=8)
 
-    def _on_enter(self, _): self.config(bg=self._bg_hover)
-    def _on_leave(self, _): self.config(bg=self._bg_normal)
+tk.Label(panel, text="VITESSE", bg="#1d140f", fg="#a66a3f", font=("Courier", 8), anchor="w").pack(fill="x")
+scale_row = tk.Frame(panel, bg="#1d140f")
+scale_row.pack(fill="x")
+scale = tk.Scale(scale_row, variable=vitesse_var, from_=1, to=100, orient="horizontal", showvalue=False, bg="#1d140f", fg="#ff8c42", troughcolor="#4a2e1f", activebackground="#ffb066", highlightthickness=0, bd=0, sliderlength=18, width=8)
+scale.pack(side="left", fill="x", expand=True)
+tk.Label(scale_row, textvariable=vitesse_var, bg="#1d140f", fg="#ff8c42", font=("Courier", 10, "bold"), width=6, anchor="e").pack(side="left")
+
+tk.Frame(panel, bg="#4a2e1f", height=1).pack(fill="x", pady=8)
+
+nom_frame = tk.Frame(panel, bg="#1d140f")
+nom_frame.pack(fill="x", pady=(0, 4))
+lbl_name = tk.Label(nom_frame, textvariable=nom_str, bg="#1d140f", fg="#ffe0c2", font=("Courier", 12, "bold"))
+lbl_name.pack(side="left")
+
+def demander_nom():
+    nouveau_nom = simpledialog.askstring("Bienvenue", "Quel est le nom de votre blob ?", parent=root)
+    if nouveau_nom:
+        tamagotchi.pet_name = nouveau_nom
+        tamagotchi.save_pet()
+        nom_str.set(f"{tamagotchi.pet_name} ({tamagotchi.pet_species})")
 
 
-class StatBadge(tk.Frame):
-    def __init__(self, parent, label, **kw):
-        super().__init__(parent, bg="#2a1a12",
-                         highlightbackground=BORDER,
-                         highlightthickness=1, **kw)
+stats_frame = tk.Frame(panel, bg="#1d140f")
+stats_frame.pack(fill="x", pady=4)
 
-        self._var = tk.StringVar(value="0")
+faim_badge = tk.Frame(stats_frame, bg="#2a1a12", highlightbackground="#4a2e1f", highlightthickness=1)
+faim_badge.pack(side="left", expand=True, fill="both", padx=1)
+tk.Label(faim_badge, textvariable=faim_str, bg="#2a1a12", fg="#ff8c42", font=("Courier", 12, "bold")).pack(pady=(4, 0))
+tk.Label(faim_badge, text="FAIM", bg="#2a1a12", fg="#a66a3f", font=("Courier", 7)).pack(pady=(0, 4))
 
-        tk.Label(
-            self, textvariable=self._var,
-            bg="#2a1a12", fg=ACCENT,
-            font=(MONO, 16, "bold")
-        ).pack(pady=(6, 0))
+sante_badge = tk.Frame(stats_frame, bg="#2a1a12", highlightbackground="#4a2e1f", highlightthickness=1)
+sante_badge.pack(side="left", expand=True, fill="both", padx=1)
+tk.Label(sante_badge, textvariable=sante_str, bg="#2a1a12", fg="#ff8c42", font=("Courier", 12, "bold")).pack(pady=(4, 0))
+tk.Label(sante_badge, text="SANTÉ", bg="#2a1a12", fg="#a66a3f", font=("Courier", 7)).pack(pady=(0, 4))
 
-        tk.Label(
-            self, text=label,
-            bg="#2a1a12", fg=TEXT_DIM,
-            font=(MONO, 7)
-        ).pack(pady=(0, 6))
+joie_badge = tk.Frame(stats_frame, bg="#2a1a12", highlightbackground="#4a2e1f", highlightthickness=1)
+joie_badge.pack(side="left", expand=True, fill="both", padx=1)
+tk.Label(joie_badge, textvariable=joie_str, bg="#2a1a12", fg="#ff8c42", font=("Courier", 12, "bold")).pack(pady=(4, 0))
+tk.Label(joie_badge, text="JOIE", bg="#2a1a12", fg="#a66a3f", font=("Courier", 7)).pack(pady=(0, 4))
 
-    def set_value(self, v: int):
-        self._var.set(f"{v:,}".replace(",", "\u202f"))
+def exec_action(action):
+    if action == "feed":
+        tamagotchi.feed()
+    elif action == "heal":
+        tamagotchi.heal()
+    elif action == "play":
+        tamagotchi.play()
+    tamagotchi.save_pet()
+    faim_str.set(str(tamagotchi.pet_hunger))
+    sante_str.set(str(tamagotchi.pet_health))
+    joie_str.set(str(tamagotchi.pet_happiness))
 
+actions_frame = tk.Frame(panel, bg="#1d140f")
+actions_frame.pack(fill="x", pady=4)
 
-class SimCanvas(tk.Canvas):
-    def __init__(self, parent, **kw):
-        w, h = main.res
-        super().__init__(
-            parent,
-            width=w, height=h,
-            bg=BG,
-            bd=0, highlightthickness=2,
-            highlightbackground=BORDER,
-            cursor="crosshair",
-            **kw
-        )
-        self._photo = None
-        self._TAG_MARKERS = "markers"
+def creer_bouton(parent, texte, cmd, bg_color="#2a1a12"):
+    btn = tk.Button(parent, text=texte, command=cmd, bg=bg_color, fg="#ffe0c2", activebackground="#3a2418", activeforeground="#ffe0c2", relief="flat", bd=0, font=("Courier", 10), cursor="hand2", padx=10, pady=6, highlightthickness=1, highlightbackground="#4a2e1f", highlightcolor="#4a2e1f")
+    btn.bind("<Enter>", lambda e: btn.config(bg="#3a2418"))
+    btn.bind("<Leave>", lambda e: btn.config(bg=bg_color))
+    return btn
 
-        self.bind("<Button-1>",   self._on_left_click)
-        self.bind("<Button-3>",   self._on_right_click)
+btn_repas = creer_bouton(actions_frame, "REPAS", lambda: exec_action("feed"))
+btn_repas.pack(side="left", expand=True, padx=2)
 
-    def refresh(self):
-        import numpy as np
+btn_soin = creer_bouton(actions_frame, "SOIN", lambda: exec_action("heal"))
+btn_soin.pack(side="left", expand=True, padx=2)
 
+btn_jeu = creer_bouton(actions_frame, "JEU", lambda: exec_action("play"))
+btn_jeu.pack(side="left", expand=True, padx=2)
+
+tk.Frame(panel, bg="#4a2e1f", height=1).pack(fill="x", pady=8)
+
+def reset_simulation():
+    main.reset()
+    tamagotchi.load_pet()
+
+btn_reset = tk.Button(panel, text="RESET", command=reset_simulation, bg="#7a3e1d", fg="#ffe0c2", activebackground="#a6542a", activeforeground="#ffe0c2", relief="flat", bd=0, font=("Courier", 10), cursor="hand2", padx=10, pady=6, highlightthickness=1, highlightbackground="#ff8c42")
+btn_reset.pack(fill="x", pady=4)
+
+def toggle_view():
+    main.view_mode = "pheromone" if main.view_mode == "blob" else "blob"
+    rafraichir_affichage()
+
+btn_vue = creer_bouton(panel, "VUE BLOB / PHERO", toggle_view)
+btn_vue.pack(fill="x", pady=4)
+
+def rafraichir_affichage():
+    global photo_image
+    if main.view_mode == "blob":
         arr_uint8 = (main.img * 255).clip(0, 255).astype(np.uint8)
-        pil_img   = Image.fromarray(arr_uint8, mode="RGB")
-        self._photo = ImageTk.PhotoImage(pil_img)
+    else:
+        pher_img = np.zeros((h, w, 3))
+        max_pher = max(1e-5, np.max(main.pheromone))
+        norm = main.pheromone / max_pher
+        pher_img[:, :, 0] = norm
+        pher_img[:, :, 1] = norm
+        arr_uint8 = (pher_img * 255).clip(0, 255).astype(np.uint8)
 
-        self.create_image(0, 0, anchor="nw", image=self._photo, tags="bg")
-        self.tag_lower("bg")
+    pil_img = Image.fromarray(arr_uint8, mode="RGB")
+    photo_image = ImageTk.PhotoImage(pil_img)
 
-        self._draw_markers()
+    canvas.create_image(0, 0, anchor="nw", image=photo_image, tags="bg")
+    canvas.tag_lower("bg")
 
-    def _draw_markers(self):
-        self.delete(self._TAG_MARKERS)
+    canvas.delete(tag_markers)
+    r = 5
+    for (px, py) in main.cities:
+        canvas.create_oval(px-r, py-r, px+r, py+r, fill="#ffb84d", outline="white", width=1, tags=tag_markers)
 
-        w, h = main.res
-        r = 5
+def tick():
 
-        for (nx, ny) in main.cities:
-            px = int(nx * w)
-            py = int((1.0 - ny) * h)
-            self.create_oval(
-                px-r, py-r, px+r, py+r,
-                fill=GOLD, outline="white", width=1,
-                tags=self._TAG_MARKERS
-            )
+    main.step(vitesse_var.get())
+    rafraichir_affichage()
+    
+    pixels_count = len(main.pixels)
+    pixels_str.set(f"{pixels_count:,}".replace(",", " "))
 
-        for (nx, ny) in main.obstacles:
-            px = int(nx * w)
-            py = int((1.0 - ny) * h)
-            self.create_rectangle(
-                px-r, py-r, px+r, py+r,
-                fill=RED_OBS, outline="",
-                tags=self._TAG_MARKERS
-            )
+    if time.time() - tamagotchi.pet_last_interaction > 5:
+        tamagotchi.pet_hunger += 1
+        tamagotchi.pet_health -= 1
+        tamagotchi.pet_happiness -= 1
+        tamagotchi.check_limits()
+        tamagotchi.pet_last_interaction = time.time()
+        tamagotchi.save_pet()
+        
+        if tamagotchi.pet_hunger >= 100 or tamagotchi.pet_health <= 0 or tamagotchi.pet_happiness <= 0:
+            print(f"{tamagotchi.pet_name} est mort... Réinitialisation.")
+            tamagotchi.init_new_pet("Nouvel ami")
+            tamagotchi.save_pet()
+            nom_str.set(f"{tamagotchi.pet_name} ({tamagotchi.pet_species})")
+            main.reset()
+            rafraichir_affichage()
+    faim_str.set(str(tamagotchi.pet_hunger))
+    sante_str.set(str(tamagotchi.pet_health))
+    joie_str.set(str(tamagotchi.pet_happiness))
 
-    def _canvas_to_norm(self, event):
-        nx = event.x / main.res[0]
-        ny = 1.0 - event.y / main.res[1]
-        return nx, ny
-
-    def _on_left_click(self, event):
-        nx, ny = self._canvas_to_norm(event)
-        main.cities.append((nx, ny))
-
-    def _on_right_click(self, event):
-        nx, ny = self._canvas_to_norm(event)
-        main.obstacles.append((nx, ny))
-
-        px = int(nx * main.res[0])
-        py = int((1.0 - ny) * main.res[1])
-        for dx in range(-3, 4):
-            for dy in range(-3, 4):
-                ox, oy = px + dx, py + dy
-                if 0 <= ox < main.res[0] and 0 <= oy < main.res[1]:
-                    main.obstacle_pixels.add((ox, oy))
-                    main.img[oy, ox] = [0.20, 0.10, 0.10]
+    root.after(30, tick)
 
 
-class App(tk.Tk):
 
-    TICK_MS = 30
-
-    def __init__(self):
-        super().__init__()
-        self.title("TAMBLOBBCHI")
-        self.configure(bg=BG)
-        self.resizable(False, False)
-
-        self._build_layout()
-        self._start_loop()
-
-    def _build_layout(self):
-        root = tk.Frame(self, bg=BG, padx=20, pady=20)
-        root.pack()
-
-        self.canvas = SimCanvas(root)
-        self.canvas.grid(row=0, column=0, sticky="nsew")
-
-        panel = tk.Frame(
-            root, bg=PANEL, width=240,
-            highlightbackground=BORDER, highlightthickness=1,
-            padx=16, pady=20
-        )
-        panel.grid(row=0, column=1, sticky="nsew", padx=(20, 0))
-        panel.grid_propagate(False)
-
-        self._build_panel(panel)
-
-    def _build_panel(self, panel):
-        pad = dict(pady=4, fill="x")
-
-        tk.Label(
-            panel, text="TAMBLOBBCHI",
-            bg=PANEL, fg=ACCENT,
-            font=(MONO, 20, "bold")
-        ).pack(**pad)
-
-        self._sep(panel)
-
-        row1 = tk.Frame(panel, bg=PANEL)
-        row1.pack(fill="x", pady=4)
-
-        self.s_pixels = StatBadge(row1, "PIXELS")
-        self.s_pixels.pack(side="left", expand=True, fill="both")
-
-        self._sep(panel)
-
-        self.slider = NatureScale(
-            panel,
-            label   = "VITESSE",
-            from_   = 1,
-            to      = 5000,
-            initial = 900,
-        )
-        self.slider.pack(fill="x", pady=4)
-
-        self._sep(panel)
-
-        NatureButton(
-            panel, "RESET",
-            command = main.reset,
-            accent  = True
-        ).pack(fill="x")
-
-    def _sep(self, parent):
-        tk.Frame(parent, bg=BORDER, height=1).pack(fill="x", pady=8)
-
-    def _tick(self):
-        main.step(self.slider.value)
-
-        self.canvas.refresh()
-
-        self.s_pixels.set_value(len(main.pixels))
-
-        self.after(self.TICK_MS, self._tick)
-
-    def _start_loop(self):
-        self.after(100, self._tick)
-
-
-if __name__ == "__main__":
-    app = App()
-    app.mainloop()
+tamagotchi.load_pet()
+nom_str.set(f"{tamagotchi.pet_name} ({tamagotchi.pet_species})")
+demander_nom()
+root.after(100, tick)
+root.mainloop()
