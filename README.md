@@ -1,6 +1,7 @@
 # Tamablobbchi
 
 ## Présentation du projet "Trophée NSI"
+Auteurs: Dition Tairi (@dxtionn), Karl Vang (@Kiruuuto), Timéo Fourrier (@timeo.fourrier24)
 
 ### Simulation d’un "blob" numérique émergent
 
